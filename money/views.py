@@ -1,5 +1,12 @@
+import json
+import re
+import secrets
+from decimal import Decimal, InvalidOperation
+
 from django.core.checks import messages
+from django.http import JsonResponse
 from django.shortcuts import render,redirect
+from django.views.decorators.http import require_GET, require_POST
 from money.forms import AgentForm
 from .models import Agent, Deposit
 from money.forms import CustomerForm
@@ -393,7 +400,61 @@ def transaction_view(request):
         'message': message,
         'transactions' :transactions,
     }
-    
     return render(request, "transaction.html", context)
+
+
+@login_required
+@require_GET
+def mobile_money_providers_api(request):
+    return JsonResponse({
+        "providers": [
+            {"id": "mtn_uganda", "name": "MTN Uganda", "country": "UG", "mode": "simulation"},
+            {"id": "airtel_uganda", "name": "Airtel Uganda", "country": "UG", "mode": "simulation"},
+        ],
+    })
+
+
+@login_required
+@require_POST
+def simulate_mobile_money_payment_api(request):
+    try:
+        payload = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
+
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
+
+    provider = payload.get("provider")
+    if not isinstance(provider, str) or provider not in {"mtn_uganda", "airtel_uganda"}:
+        return JsonResponse({"error": "Choose MTN Uganda or Airtel Uganda."}, status=400)
+
+    phone = payload.get("phone")
+    if not isinstance(phone, str) or not re.fullmatch(r"(?:\+256|0)7\d{8}", phone.strip()):
+        return JsonResponse(
+            {"error": "Enter a valid Uganda mobile number, such as 0771234567 or +256771234567."},
+            status=400,
+        )
+
+    try:
+        amount = Decimal(str(payload.get("amount")))
+    except (InvalidOperation, TypeError, ValueError):
+        return JsonResponse({"error": "Enter a valid amount."}, status=400)
+
+    if not amount.is_finite() or amount <= 0 or amount > Decimal("9999999999.99"):
+        return JsonResponse({"error": "Amount must be greater than zero and within the supported limit."}, status=400)
+    if amount.as_tuple().exponent < -2:
+        return JsonResponse({"error": "Amount cannot have more than two decimal places."}, status=400)
+
+    provider_name = "MTN Uganda" if provider == "mtn_uganda" else "Airtel Uganda"
+    return JsonResponse({
+        "status": "simulated",
+        "simulation_only": True,
+        "provider": provider,
+        "provider_name": provider_name,
+        "amount": format(amount, ".2f"),
+        "reference": "DEMO-" + secrets.token_hex(6).upper(),
+        "message": "Simulation complete. No real payment was requested and no money was moved.",
+    })
 
 

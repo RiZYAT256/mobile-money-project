@@ -1,11 +1,155 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
+{% load static %}
 
 {% block title %}Deposits | Mobile Money{% endblock %}
+
+{% block extra_head %}
+<style>
+  .provider-demo {
+    margin: 0 0 28px;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .provider-demo h2 {
+    margin: 0 0 5px;
+    font-size: 18px;
+  }
+
+  .provider-demo-copy {
+    margin: 0 0 16px;
+    color: var(--muted);
+  }
+
+  .provider-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+  }
+
+  .provider-options legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .provider-option {
+    display: flex;
+    min-width: 190px;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .provider-option:hover {
+    transform: translateY(-2px);
+  }
+
+  .provider-option[aria-pressed="true"] {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  .provider-option img {
+    width: 52px;
+    height: 38px;
+    object-fit: contain;
+  }
+
+  .provider-demo-fields {
+    display: grid;
+    max-width: 640px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    align-items: end;
+  }
+
+  .provider-demo-fields label {
+    display: grid;
+    gap: 6px;
+    color: var(--label-ink);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .provider-demo-fields input {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    background: var(--input-surface);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .provider-demo-fields input:focus {
+    border-color: var(--brand);
+    outline: 3px solid var(--focus-ring);
+  }
+
+  .provider-demo-result {
+    margin: 16px 0 0;
+    color: var(--brand-dark);
+    font-weight: 600;
+  }
+
+  .provider-demo-result[data-error="true"] {
+    color: var(--withdraw-ink);
+  }
+</style>
+{% endblock %}
 
 {% block content %}
 <h1 class="page-heading">Deposits</h1>
 <p class="page-subheading">Review deposits or record a new one.</p>
+
+<section class="provider-demo" aria-labelledby="provider-demo-title">
+  <h2 id="provider-demo-title">Try a mobile money API</h2>
+  <p class="provider-demo-copy">Virtual API demo only. It does not contact MTN or Airtel and cannot move real money.</p>
+  <form id="provider-demo-form" method="post" action="{% url 'mobile_money_simulate_api' %}">
+    {% csrf_token %}
+    <fieldset class="provider-options">
+      <legend class="visually-hidden">Choose a mobile money provider</legend>
+      <button class="provider-option" type="button" data-provider="mtn_uganda" aria-pressed="false">
+        <img src="{% static 'img/logos/mtn-uganda.svg' %}" alt="">
+        <span>MTN Uganda</span>
+      </button>
+      <button class="provider-option" type="button" data-provider="airtel_uganda" aria-pressed="false">
+        <img src="{% static 'img/logos/airtel-uganda.svg' %}" alt="">
+        <span>Airtel Uganda</span>
+      </button>
+    </fieldset>
+    <div class="provider-demo-fields">
+      <label for="provider-demo-phone">Uganda mobile number
+        <input id="provider-demo-phone" name="phone" type="tel" autocomplete="tel" placeholder="0771234567" required>
+      </label>
+      <label for="provider-demo-amount">Amount (UGX)
+        <input id="provider-demo-amount" name="amount" type="number" min="1" max="9999999999.99" step="0.01" placeholder="10000" required>
+      </label>
+      <button class="btn" type="submit">Run virtual payment</button>
+    </div>
+  </form>
+  <p class="provider-demo-result" id="provider-demo-result" role="status" aria-live="polite"></p>
+</section>
 
 <div class="page-actions">
   <button class="btn" type="button" data-modal-open="deposit-create-dialog">New deposit</button>
@@ -65,4 +209,69 @@
     </form>
   </div>
 </dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const form = document.getElementById('provider-demo-form');
+    const result = document.getElementById('provider-demo-result');
+    const providerButtons = Array.from(form.querySelectorAll('[data-provider]'));
+    let selectedProvider = '';
+
+    providerButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        selectedProvider = button.dataset.provider;
+        providerButtons.forEach(function (option) {
+          option.setAttribute('aria-pressed', String(option === button));
+        });
+        result.textContent = '';
+        result.removeAttribute('data-error');
+      });
+    });
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      result.removeAttribute('data-error');
+
+      if (!selectedProvider) {
+        result.textContent = 'Choose MTN Uganda or Airtel Uganda to continue.';
+        result.dataset.error = 'true';
+        return;
+      }
+
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      submitButton.textContent = 'Running simulation...';
+
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': form.querySelector('[name="csrfmiddlewaretoken"]').value
+          },
+          body: JSON.stringify({
+            provider: selectedProvider,
+            phone: form.elements.phone.value,
+            amount: form.elements.amount.value
+          })
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'The virtual payment request could not be completed.');
+        }
+
+        result.textContent = data.message + ' Reference: ' + data.reference;
+      } catch (error) {
+        result.textContent = error.message || 'Unable to reach the virtual payment API.';
+        result.dataset.error = 'true';
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Run virtual payment';
+      }
+    });
+  })();
+</script>
 {% endblock %}

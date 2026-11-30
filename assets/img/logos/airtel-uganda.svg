@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 80" role="img" aria-labelledby="title">
+  <title id="title">Airtel Uganda</title>
+  <path d="M25 14c-10 4-16 13-16 23 0 7 4 13 10 16l8-10c-4-2-6-5-6-9 0-5 3-9 8-11l7-3-4-10z" fill="#e60000"/>
+  <path d="M19 54c5 4 12 5 19 2l23-12-5-11-24 13c-4 2-8 1-11-2z" fill="#e60000"/>
+  <text x="78" y="49" fill="#e60000" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" text-anchor="middle">airtel</text>
+</svg>

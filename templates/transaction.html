@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Transaction Entries | Mobile Money{% endblock %}
+
+{% block content %}
+<h1 class="page-heading">Transaction entries</h1>
+<p class="page-subheading">Record and review standalone transaction entries.</p>
+
+<div class="page-actions">
+  <a class="btn btn-secondary" href="{% url 'money_list_page' %}">Back to activity</a>
+  <button class="btn" type="button" data-modal-open="transaction-create-dialog">New entry</button>
+</div>
+
+{% if message %}
+  <p role="status">{{ message }}</p>
+{% endif %}
+
+<table class="table table-striped">
+  <thead>
+    <tr>
+      <th scope="col">No.</th>
+      <th scope="col">Type</th>
+      <th scope="col">Amount</th>
+      <th scope="col">Date</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for transaction in transactions %}
+      <tr>
+        <th scope="row">{{ forloop.counter }}</th>
+        <td>{{ transaction.get_Transaction_type_display }}</td>
+        <td>{{ transaction.amount }}</td>
+        <td>{{ transaction.date|date:"d M Y, H:i" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">No transaction entries yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<dialog class="app-modal" id="transaction-create-dialog"
+        aria-labelledby="transaction-create-title"
+        {% if form.errors or request.GET.open == '1' %}data-open-on-load{% endif %}>
+  <div class="app-modal-content">
+    <div class="app-modal-header">
+      <h2 id="transaction-create-title">New transaction entry</h2>
+      <button class="app-modal-close" type="button" data-modal-close aria-label="Close dialog">&times;</button>
+    </div>
+    <form method="post" action="{% url 'transaction_page' %}">
+      {% csrf_token %}
+      {{ form|crispy }}
+      <div class="form-actions">
+        <button class="btn" type="submit">Save entry</button>
+        <button class="btn btn-secondary" type="reset">Clear</button>
+        <button class="btn btn-secondary" type="button" data-modal-close>Cancel</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

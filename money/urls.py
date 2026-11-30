@@ -21,7 +21,9 @@ from django.contrib.auth import views as auth_views
 
 from money.views import (index_view, money_list_view,add_agent_view,add_customer_view,edit_customer_view,delete_customer_view,sign_up_view,
                          edit_agent_view, delete_agent_view,withdraw_view,edit_withdraw_view,delete_withdraw_view,deposit_view,edit_deposit_view,
-                         delete_deposit_view,transfer_view,edit_transfer_view,delete_transfer_view,transaction_view)
+                         delete_deposit_view,transfer_view,edit_transfer_view,delete_transfer_view,transaction_view,
+                         mobile_money_providers_api, simulate_mobile_money_payment_api)
+
 
 
 urlpatterns = [
@@ -47,6 +49,7 @@ urlpatterns = [
     path('edit_transfer/<int:transfer_id>/',edit_transfer_view,name='edit_transfer_page'),
     path('delete_transfer/<int:transfer_id>/',delete_transfer_view,name='delete_transfer_page'),
     path('transaction/', transaction_view, name='transaction_page'),
+    path('api/mobile-money/providers/', mobile_money_providers_api, name='mobile_money_providers_api'),
+    path('api/mobile-money/simulate/', simulate_mobile_money_payment_api, name='mobile_money_simulate_api'),
 ]
-
 
